@@ -139,6 +139,32 @@ void lmf_app::trp_information_request(
           },
   };
 
+  auto requestedInformation = (TRPInformationRequest_IEs_t*) calloc(
+      1, sizeof(TRPInformationRequest_IEs_t));
+  requestedInformation->id = ProtocolIE_ID_id_TRPInformationTypeListTRPReq;
+  requestedInformation->criticality = Criticality_reject;
+  requestedInformation->value.present =
+      TRPInformationRequest_IEs__value_PR_TRPInformationTypeListTRPReq;
+  auto& requestedTypes =
+      requestedInformation->value.choice.TRPInformationTypeListTRPReq.list;
+
+  // Request the information consumed by handle_trp_information_response().
+  // Omitting the optional TRPList requests information for all TRPs.
+  for (auto type :
+       {TRPInformationTypeItem_nG_RAN_CGI, TRPInformationTypeItem_geoCoord}) {
+    auto item = (TRPInformationTypeItemTRPReq_t*) calloc(
+        1, sizeof(TRPInformationTypeItemTRPReq_t));
+    item->id          = ProtocolIE_ID_id_TRPInformationTypeItem;
+    item->criticality = Criticality_reject;
+    item->value.present =
+        TRPInformationTypeItemTRPReq__value_PR_TRPInformationTypeItem;
+    item->value.choice.TRPInformationTypeItem = type;
+    ASN_SEQUENCE_ADD(&requestedTypes, item);
+  }
+  ASN_SEQUENCE_ADD(
+      &initiatingMessage->value.choice.TRPInformationRequest.protocolIEs.list,
+      requestedInformation);
+
   auto nrppaPdu = (NRPPA_PDU_t*) malloc(sizeof(NRPPA_PDU_t));
   *nrppaPdu     = NRPPA_PDU_t{
           .present = NRPPA_PDU_PR_initiatingMessage,
