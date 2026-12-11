@@ -253,6 +253,7 @@ ADD_SUBDIRECTORY(${CMAKE_CURRENT_SOURCE_DIR}/../../src/common ${CMAKE_CURRENT_BI
 ADD_SUBDIRECTORY(${CMAKE_CURRENT_SOURCE_DIR}/../../src/api_server ${CMAKE_CURRENT_BINARY_DIR}/api_server)
 ADD_SUBDIRECTORY(${CMAKE_CURRENT_SOURCE_DIR}/../../src/lpp ${CMAKE_CURRENT_BINARY_DIR}/lpp)
 ADD_SUBDIRECTORY(${CMAKE_CURRENT_SOURCE_DIR}/../../src/nrppa ${CMAKE_CURRENT_BINARY_DIR}/nrppa)
+ADD_SUBDIRECTORY(${CMAKE_CURRENT_SOURCE_DIR}/../../src/positioning ${CMAKE_CURRENT_BINARY_DIR}/positioning)
 ################################################################################
 # Specific part for oai_lmf folder
 add_definitions("-DPACKAGE_NAME=\"LMF\"")
@@ -297,5 +298,5 @@ IF(STATIC_LINKING)
 ENDIF(STATIC_LINKING)   
 
 target_link_libraries (lmf ${ASAN} 
-    -Wl,--start-group LMF 3GPP_COMMON_TYPES LMF_API LPP NRPPA -lnettle ${NETTLE_LIBRARIES} ${CRYPTO_LIBRARIES} -lnghttp2_asio -lboost_system -lboost_thread -lboost_date_time -lssl -lcrypto -lfmt -lgmp -lstdc++fs -Wl,--end-group pthread m rt config++ boost_system pistache curl yaml-cpp cpr::cpr)
+    -Wl,--start-group LMF 3GPP_COMMON_TYPES LMF_API LMF_ASSISTANCE LPP NRPPA -lnettle ${NETTLE_LIBRARIES} ${CRYPTO_LIBRARIES} -lnghttp2_asio -lboost_system -lboost_thread -lboost_date_time -lssl -lcrypto -lfmt -lgmp -lstdc++fs -Wl,--end-group pthread m rt config++ boost_system pistache curl yaml-cpp cpr::cpr)
     

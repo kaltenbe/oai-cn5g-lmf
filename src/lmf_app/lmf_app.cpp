@@ -386,6 +386,12 @@ void oai::lmf::app::lmf_app::release_all_n1n2subscriptions() {
 
 //------------------------------------------------------------------------------
 void lmf_app::create_non_ue_subscription() {
+  if (!lmf_nrf_inst) {
+    oai::lmf::api::lmf_sbi_helper::throwHttpError(
+        "non-UE subscription",
+        "LMF NF identity is unavailable; enable NRF registration");
+  }
+
   std::scoped_lock lock(this->m_non_ue_subs);
 
   if (!this->nonUeN2MessageSubscription) {
@@ -600,6 +606,29 @@ void lmf_app::handle_trp_information_response(
 
 //------------------------------------------------------------------------------
 bool lmf_app::handle_non_ue_n2info_nrppa_notification(NrppaPduShared nrppa) {
+  // Feedback is a separate, RAN-initiated class-2 procedure and has no
+  // transaction-to-UE mapping (TS 38.455 clause 8.4.2).
+  if (nrppa->present == NRPPA_PDU_PR_initiatingMessage &&
+      nrppa->choice.initiatingMessage->procedureCode ==
+          ProcedureCode_id_assistanceInformationFeedback) {
+    const auto& msg = *nrppa->choice.initiatingMessage;
+    if (msg.value.present !=
+        InitiatingMessage__value_PR_AssistanceInformationFeedback)
+      return false;
+    for (const auto* ie :
+         msg.value.choice.AssistanceInformationFeedback.protocolIEs) {
+      if (ie->value.present ==
+          AssistanceInformationFeedback_IEs__value_PR_AssistanceInformationFailureList) {
+        Logger::lmf_app().warn(
+            "Assistance broadcast failure reported for %d posSIB types",
+            ie->value.choice.AssistanceInformationFailureList.list.count);
+      }
+    }
+    Logger::lmf_app().info(
+        "Received assistance information feedback, transaction %ld",
+        msg.nrppatransactionID);
+    return true;
+  }
   auto const& nrppaTxnId = getNrppaTxnId(nrppa);
   auto const& supi       = this->get_nrppaTxnId2Supi(nrppaTxnId);
 

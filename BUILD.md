@@ -33,6 +33,10 @@ Docker builds for the host's default platform. On an Apple Silicon Mac this is
 normally `linux/arm64`. To target an x86-64 deployment, add
 `--platform linux/amd64`; this may require emulation on an ARM host.
 
+The builder defaults to four parallel compiler jobs to limit memory use. Add
+`--build-arg BUILD_JOBS=2` to either build command to reduce parallelism further,
+or increase the value when more memory is available.
+
 ## Build on macOS with a case-insensitive filesystem
 
 The common-source submodule contains different files whose names differ only
