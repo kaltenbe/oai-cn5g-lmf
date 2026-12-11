@@ -49,11 +49,6 @@
 #include "UL-RTOAMeasurement.h"
 #include "ULRTOAMeas.h"
 #include "UnsuccessfulOutcome.h"
-// do not include model GeographicalCoordinates.h
-#include "../nrppa/GeographicalCoordinates.h"
-#include "CoordinateID.h"
-#include "TRPPositionDefinitionType.h"
-#include "TRPPositionReferenced.h"
 #include "lmf_sbi_helper.hpp"
 
 using namespace std;
@@ -150,8 +145,7 @@ void lmf_app::trp_information_request(
 
   // Request the information consumed by handle_trp_information_response().
   // Omitting the optional TRPList requests information for all TRPs.
-  for (auto type :
-       {TRPInformationTypeItem_nG_RAN_CGI, TRPInformationTypeItem_geoCoord}) {
+  for (auto type : trp_information_request_types(lmf_cfg.request_prs_info)) {
     auto item = (TRPInformationTypeItemTRPReq_t*) calloc(
         1, sizeof(TRPInformationTypeItemTRPReq_t));
     item->id          = ProtocolIE_ID_id_TRPInformationTypeItem;
@@ -476,6 +470,12 @@ void lmf_app::handle_trp_information_response(
         auto const& trpId = trpInformationListMember->tRPInformation.tRP_ID;
         std::optional<GnbId> gnbId;
         Trp trp;
+        try {
+          trp = parse_trp_information(trpInformationListMember->tRPInformation);
+        } catch (const std::invalid_argument& error) {
+          oai::lmf::api::lmf_sbi_helper::throwHttpError(
+              "trp information response", error.what());
+        }
 
         for (auto const& trpInformationItem :
              trpInformationListMember->tRPInformation
@@ -574,84 +574,20 @@ void lmf_app::handle_trp_information_response(
 
             } break;
 
-            case TRPInformationTypeResponseItem_PR_geographicalCoordinates: {
-              auto const& geographicalCoordinates =
-                  trpInformationItem->choice.geographicalCoordinates;
-              auto const& trpPositionDefinitionType =
-                  geographicalCoordinates->tRPPositionDefinitionType;
-              switch (trpPositionDefinitionType.present) {
-                case TRPPositionDefinitionType_PR_referenced: {
-                  auto const& referenced =
-                      trpPositionDefinitionType.choice.referenced;
-                  auto const& referencePoint = referenced->referencePoint;
-                  auto const& referencePointType =
-                      referenced->referencePointType;
-
-                  switch (referencePoint.present) {
-                    case ReferencePoint_PR_relativeCoordinateID: {
-                      trp.relativeCoordinateID =
-                          referencePoint.choice.relativeCoordinateID;
-                    } break;
-
-                    default:
-                      Logger::lmf_app().warn(
-                          "trp information: unhandled ReferencePoint_PR: %d",
-                          referencePoint.present);
-                  }
-
-                  switch (referencePointType.present) {
-                    case TRPReferencePointType_PR_tRPPositionRelativeCartesian: {
-                      trp.relativeCartesianLocation =
-                          *referencePointType.choice
-                               .tRPPositionRelativeCartesian;
-                    } break;
-
-                    default:
-                      Logger::lmf_app().warn(
-                          "trp information: unhandled "
-                          "TRPReferencePointType_PR: %d",
-                          referencePointType.present);
-                  }
-
-                } break;
-
-                default:
-                  Logger::lmf_app().warn(
-                      "trp information: unhandled "
-                      "TRPPositionDefinitionType_PR: %d",
-                      trpPositionDefinitionType.present);
-              }
-            } break;
-
             default:
-              Logger::lmf_app().warn(
-                  "trp information: unhandled TRPInformationItem_PR: %d",
-                  trpInformationItem->present);
+              break;  // Other information is retained by
+                      // parse_trp_information().
           }
         }
 
         if (gnbId.has_value()) {
-          if (this->gnb.at(gnbId.value()).trp.count(trpId) == 0) {
-            Logger::lmf_app().info(
-                "trp information: adding to gnbId: 0x%x trpId: %d coordID: %d "
-                "x: %d y: %d z: %d",
-                gnbId.value(), trpId, trp.relativeCoordinateID,
-                trp.relativeCartesianLocation.xvalue,
-                trp.relativeCartesianLocation.yvalue,
-                trp.relativeCartesianLocation.zvalue);
-            if (auto const& [iter, inserted] =
-                    this->gnb.at(gnbId.value()).trp.try_emplace(trpId, trp);
-                !inserted) {
-              oai::lmf::api::lmf_sbi_helper::throwHttpError(
-                  "trp information response",
-                  "trpId: "s + std::to_string(trpId) + " already inserted"s);
-            }
-          } else {
-            oai::lmf::api::lmf_sbi_helper::throwHttpError(
-                "trp information response",
-                "gnb_id: " + std::to_string(gnbId.value()) + " " +
-                    "trp_id: " + std::to_string(trpId) + " not unique");
-          }
+          Logger::lmf_app().info(
+              "trp information: updating gnbId: 0x%llx trpId: %ld PRS sets: "
+              "%zu",
+              static_cast<unsigned long long>(gnbId.value()), trpId,
+              trp.prs ? trp.prs->size() : 0);
+          this->gnb.at(gnbId.value())
+              .trp.insert_or_assign(trpId, std::move(trp));
         } else {
           oai::lmf::api::lmf_sbi_helper::throwHttpError(
               "trp information", "no gnbId");

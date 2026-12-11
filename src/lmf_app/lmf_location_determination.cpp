@@ -22,6 +22,7 @@
 #include "ProblemDetails.h"
 #include "ProtocolIE-Field.h"
 #include "SemipersistentSRS.h"
+#include "../nrppa/RelativeCartesianLocation.h"
 #include "TRP-MeasurementRequestItem.h"
 #include "TRP-MeasurementResponseItem.h"
 #include "TRPInformationTypeResponseItem.h"
@@ -852,28 +853,34 @@ nlohmann::json LocationDetermination::compute_location(
             "no such trpId: %d attached to gnbId: %d", trpId, gnbId);
         continue;
       }
-      auto const& trp       = gnb.trp.at(trpId);
+      auto const& trp = gnb.trp.at(trpId);
+      if (!trp.relativeCartesianLocation) {
+        Logger::lmf_app().warn(
+            "no Cartesian coordinates for gnbId: %llu trpId: %ld",
+            static_cast<unsigned long long>(gnbId), trpId);
+        continue;
+      }
       auto const unit_scale = relative_cartesian_unit_to_meters(
-          trp.relativeCartesianLocation.xYZunit);
+          trp.relativeCartesianLocation->xYZunit);
       auto const unit =
-          relative_cartesian_unit_name(trp.relativeCartesianLocation.xYZunit);
+          relative_cartesian_unit_name(trp.relativeCartesianLocation->xYZunit);
 
       if (!unit_scale.has_value()) {
         Logger::lmf_app().warn(
             "unsupported trp relative cartesian unit: %ld for gnbId: %llu, "
             "trpId: %ld",
-            trp.relativeCartesianLocation.xYZunit,
+            trp.relativeCartesianLocation->xYZunit,
             static_cast<unsigned long long>(gnbId), trpId);
         continue;
       }
 
       auto const meters_per_unit = unit_scale.value();
       auto const position_m      = std::array<double, 3>{
-          static_cast<double>(trp.relativeCartesianLocation.xvalue) *
+          static_cast<double>(trp.relativeCartesianLocation->xvalue) *
               meters_per_unit,
-          static_cast<double>(trp.relativeCartesianLocation.yvalue) *
+          static_cast<double>(trp.relativeCartesianLocation->yvalue) *
               meters_per_unit,
-          static_cast<double>(trp.relativeCartesianLocation.zvalue) *
+          static_cast<double>(trp.relativeCartesianLocation->zvalue) *
               meters_per_unit};
       trp_pos.push_back(position_m);
 
@@ -885,9 +892,9 @@ nlohmann::json LocationDetermination::compute_location(
             "trpPosMeters(x: %.3f, y: %.3f, z: %.3f), "
             "k%d: %ld",
             static_cast<unsigned long long>(gnbId), trpId,
-            trp.relativeCartesianLocation.xvalue, unit,
-            trp.relativeCartesianLocation.yvalue, unit,
-            trp.relativeCartesianLocation.zvalue, unit, position_m[0],
+            trp.relativeCartesianLocation->xvalue, unit,
+            trp.relativeCartesianLocation->yvalue, unit,
+            trp.relativeCartesianLocation->zvalue, unit, position_m[0],
             position_m[1], position_m[2], k - 1, v);
       }
     }

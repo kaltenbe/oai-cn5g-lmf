@@ -30,6 +30,7 @@ pkg_check_modules(lapacke REQUIRED lapacke)
 
 file(GLOB LMF_src_files
   lmf_app.cpp
+  lmf_trp.cpp
   lmf_config.cpp
   lmf_config_yaml.cpp 
   task_manager.cpp
